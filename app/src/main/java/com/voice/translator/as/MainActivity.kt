@@ -452,9 +452,9 @@ private fun TranslatorHome(
                     OutlinedButton(onClick = { style = "طبیعی" }) { Text("طبیعی", color = Pale) }
                     OutlinedButton(onClick = { style = "سینمایی" }) { Text("سینمایی", color = Pale) }
                 }
-                SliderSetting("سرعت صدا: ${"%.1f".format(speed)}×", speed, { speed = it }, 0.5f, 2f)
-                SliderSetting("بلندی صدای دوبله: ${(volume * 100).toInt()}٪", volume, { volume = it }, 0f, 1f)
-                SliderSetting("صدای اصلی فیلم: ${(originalVolume * 100).toInt()}٪", originalVolume, { originalVolume = it }, 0f, 1f)
+                SliderSetting("سرعت صدا: ${"%.1f".format(speed)}×", speed, { speed = it }, 0.5f..2f)
+                SliderSetting("بلندی صدای دوبله: ${(volume * 100).toInt()}٪", volume, { volume = it }, 0f..1f)
+                SliderSetting("صدای اصلی فیلم: ${(originalVolume * 100).toInt()}٪", originalVolume, { originalVolume = it }, 0f..1f)
             }
 
             Spacer(Modifier.height(12.dp))
