@@ -59,6 +59,7 @@ private val Pale = Color(0xFFEAF4FF)
 class MainActivity : ComponentActivity() {
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var latestDubFile: File? = null
     private var englishModel: Model? = null
     private val offlineTranslator = OfflineTextTranslator()
 
@@ -81,7 +82,8 @@ class MainActivity : ComponentActivity() {
                     onLoadEnglishModel = { callback -> loadEnglishModel(callback) },
                     onTranscribeAudio = { file -> transcribeAudio(file) },
                     onTranslateText = { text, callback -> offlineTranslator.translateEnglishToPersian(text, callback) },
-                    onCreateDub = { text, speed, voice, callback -> createDubAudio(text, speed, voice, callback) }
+                    onCreateDub = { text, speed, voice, callback -> createDubAudio(text, speed, voice, callback) },
+                    onExportDub = { uri, callback -> exportDubbedVideo(uri, callback) }
                 )
             }
         }
@@ -127,7 +129,10 @@ class MainActivity : ComponentActivity() {
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                runOnUiThread { callback("فایل دوبله فارسی ساخته شد: ${output.name}") }
+                runOnUiThread {
+                    latestDubFile = if (output.exists() && output.length() > 44L) output else null
+                    callback(if (latestDubFile != null) "فایل دوبله فارسی آماده شد: ${output.name}" else "فایل دوبله ساخته نشد؛ خروجی صوتی خالی است.")
+                }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
@@ -139,6 +144,27 @@ class MainActivity : ComponentActivity() {
         })
         val result = engine.synthesizeToFile(text, Bundle(), output, "persian_dub_${System.currentTimeMillis()}")
         if (result != TextToSpeech.SUCCESS) callback("موتور گفتار نتوانست فایل دوبله را بسازد.")
+    }
+
+
+    private fun exportDubbedVideo(uri: Uri, callback: (String) -> Unit) {
+        val dub = latestDubFile
+        if (dub == null || !dub.exists()) {
+            callback("ابتدا مرحله ۷ را اجرا کنید تا فایل دوبله ساخته شود.")
+            return
+        }
+        Thread {
+            try {
+                val result = DubbedVideoExporter.export(this, uri, dub)
+                runOnUiThread {
+                    callback("ویدئوی دوبله‌شده ذخیره شد: ${result.absolutePath}")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    callback("ساخت ویدئوی نهایی ناموفق بود: ${e.message ?: "خطای ناشناخته"}")
+                }
+            }
+        }.start()
     }
 
     private fun testPersianVoice(): String {
@@ -250,13 +276,15 @@ private fun TranslatorHome(
     onLoadEnglishModel: ((String) -> Unit) -> Unit,
     onTranscribeAudio: (File) -> String,
     onTranslateText: (String, (Result<String>) -> Unit) -> Unit,
-    onCreateDub: (String, Float, String, (String) -> Unit) -> Unit
+    onCreateDub: (String, Float, String, (String) -> Unit) -> Unit,
+    onExportDub: (Uri, (String) -> Unit) -> Unit
 ) {
     var selectedVideo by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var audioResult by remember { mutableStateOf<String?>(null) }
     var recognizedText by remember { mutableStateOf("") }
     var translatedText by remember { mutableStateOf("") }
+    var dubReady by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("برای شروع، یک ویدئو انتخاب کنید.") }
     var working by remember { mutableStateOf(false) }
     var sourceLanguage by remember { mutableStateOf("English") }
@@ -401,12 +429,28 @@ private fun TranslatorHome(
                                 status = "در حال ساخت فایل صوتی دوبله فارسی..."
                                 onCreateDub(translatedText, speed, voice) { message ->
                                     status = message
+                                    dubReady = message.startsWith("فایل دوبله فارسی آماده شد")
                                     working = false
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("۷. ساخت فایل دوبله فارسی", color = Pale) }
                     }
+
+                        if (dubReady && selectedUri != null) {
+                            OutlinedButton(
+                                enabled = !working,
+                                onClick = {
+                                    working = true
+                                    status = "در حال ساخت و ذخیره ویدئوی دوبله‌شده..."
+                                    onExportDub(selectedUri!!) { message ->
+                                        status = message
+                                        working = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("۹. ساخت و ذخیره ویدئوی دوبله‌شده", color = Pale) }
+                        }
                 }
             }
             Spacer(Modifier.height(8.dp))
