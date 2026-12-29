@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
+import org.vosk.Model
+import org.vosk.android.StorageService
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +57,7 @@ private val Pale = Color(0xFFEAF4FF)
 class MainActivity : ComponentActivity() {
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var englishModel: Model? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,10 +74,30 @@ class MainActivity : ComponentActivity() {
                 TranslatorHome(
                     onVideoSelected = { uri -> selectedVideoName(uri) },
                     onExtractAudio = { uri -> extractAudio(uri) },
-                    onTestPersianVoice = { testPersianVoice() }
+                    onTestPersianVoice = { testPersianVoice() },
+                    onLoadEnglishModel = { callback -> loadEnglishModel(callback) }
                 )
             }
         }
+    }
+
+    private fun loadEnglishModel(callback: (String) -> Unit) {
+        if (englishModel != null) {
+            callback("موتور تشخیص گفتار انگلیسی آماده است و آفلاین کار می‌کند.")
+            return
+        }
+        StorageService.unpack(
+            applicationContext,
+            "model-en-us",
+            "vosk-model-en-us",
+            { model ->
+                englishModel = model
+                callback("مدل انگلیسی Vosk آماده شد. تشخیص گفتار روی گوشی و بدون اینترنت انجام می‌شود.")
+            },
+            { error ->
+                callback("بارگذاری مدل انگلیسی ناموفق بود: ${error.message ?: "خطای ناشناخته"}")
+            }
+        )
     }
 
     private fun testPersianVoice(): String {
@@ -100,6 +123,8 @@ class MainActivity : ComponentActivity() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
+        englishModel?.close()
+        englishModel = null
         super.onDestroy()
     }
 
@@ -168,7 +193,8 @@ private val languages = listOf(
 private fun TranslatorHome(
     onVideoSelected: (Uri) -> String,
     onExtractAudio: (Uri) -> File,
-    onTestPersianVoice: () -> String
+    onTestPersianVoice: () -> String,
+    onLoadEnglishModel: ((String) -> Unit) -> Unit
 ) {
     var selectedVideo by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
@@ -271,6 +297,13 @@ private fun TranslatorHome(
                 Text("روش تشخیص گفتار فیلم", color = Pale, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text("حالت برنامه: آفلاین", color = Color(0xFF72D6B1), fontSize = 13.sp)
+                OutlinedButton(
+                    onClick = {
+                        status = "در حال آماده‌سازی مدل گفتار انگلیسی..."
+                        onLoadEnglishModel { message -> status = message }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("آماده‌سازی موتور تشخیص انگلیسی", color = Pale) }
                 Text(
                     "هدف این نسخه، پردازش کامل روی گوشی و بدون اینترنت است. برای فعال‌شدن تشخیص گفتار و ترجمه آفلاین، مدل‌های زبان باید یک‌بار روی گوشی نصب شوند.",
                     color = Color(0xFF9DB7D3), fontSize = 11.sp
