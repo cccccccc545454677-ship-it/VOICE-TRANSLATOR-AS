@@ -228,7 +228,18 @@ class MainActivity : ComponentActivity() {
 private val languages = listOf(
     "فارسی", "English", "العربية", "Türkçe", "Deutsch", "Français", "Español",
     "中文", "日本語", "한국어", "हिन्दी", "اردو", "Русский", "Português",
-    "Italiano", "Nederlands", "বাংলা", "ไทย", "Tiếng Việt", "Bahasa Indonesia"
+    "Italiano", "Nederlands", "বাংলা", "ไทย", "Tiếng Việt", "Bahasa Indonesia",
+    "עברית", "Ελληνικά", "Polski", "Українська", "Română", "Magyar", "Čeština",
+    "Slovenčina", "Български", "Hrvatski", "Српски", "Slovenščina", "Shqip",
+    "Македонски", "Հայերեն", "ქართული", "Azərbaycan", "Қазақша", "O‘zbekcha",
+    "Кыргызча", "Тоҷикӣ", "Türkmençe", "پښتو", "کوردی", "नेपाली", "मराठी",
+    "ગુજરાતી", "ਪੰਜਾਬੀ", "தமிழ்", "తెలుగు", "ಕನ್ನಡ", "മലയാളം", "සිංහල",
+    "မြန်မာ", "ខ្មែរ", "ລາວ", "Монгол", "မြန်မာစာ", "Kiswahili", "Afrikaans",
+    "አማርኛ", "Yorùbá", "Igbo", "Hausa", "isiZulu", "isiXhosa", "Somali",
+    "Malagasy", "ქართული", "Català", "Euskara", "Galego", "Svenska", "Norsk",
+    "Dansk", "Suomi", "Íslenska", "Eesti", "Latviešu", "Lietuvių", "Беларуская",
+    "Հայերեն", "ქართული", "Bosanski", "മലയാളം", "Filipino", "Bahasa Melayu",
+    "မြန်မာ", "ئۇيغۇرچە", "ייִדיש", "Latin", "Esperanto"
 )
 
 @Composable
