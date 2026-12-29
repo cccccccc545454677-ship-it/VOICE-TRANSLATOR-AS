@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import org.vosk.Model
 import org.json.JSONObject
 import org.vosk.android.StorageService
@@ -79,7 +80,8 @@ class MainActivity : ComponentActivity() {
                     onTestPersianVoice = { testPersianVoice() },
                     onLoadEnglishModel = { callback -> loadEnglishModel(callback) },
                     onTranscribeAudio = { file -> transcribeAudio(file) },
-                    onTranslateText = { text, callback -> offlineTranslator.translateEnglishToPersian(text, callback) }
+                    onTranslateText = { text, callback -> offlineTranslator.translateEnglishToPersian(text, callback) },
+                    onCreateDub = { text, speed, voice, callback -> createDubAudio(text, speed, voice, callback) }
                 )
             }
         }
@@ -107,6 +109,36 @@ class MainActivity : ComponentActivity() {
     private fun transcribeAudio(file: File): String {
         val model = englishModel ?: throw IllegalStateException("ابتدا موتور تشخیص انگلیسی را آماده کنید.")
         return OfflineAudioTranscriber.transcribe(file, model)
+    }
+
+    private fun createDubAudio(text: String, speed: Float, voice: String, callback: (String) -> Unit) {
+        val engine = textToSpeech
+        if (!ttsReady || engine == null) {
+            callback("صدای فارسی گوشی آماده نیست؛ داده گفتار فارسی را نصب کنید.")
+            return
+        }
+        if (text.isBlank()) {
+            callback("ابتدا متن ترجمه‌شده را آماده کنید.")
+            return
+        }
+        engine.setSpeechRate(speed.coerceIn(0.5f, 2.0f))
+        engine.setPitch(if (voice == "زن") 1.15f else 0.85f)
+        val output = File(getExternalFilesDir(null) ?: filesDir, "dub_fa_${System.currentTimeMillis()}.wav")
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                runOnUiThread { callback("فایل دوبله فارسی ساخته شد: ${output.name}") }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                runOnUiThread { callback("ساخت فایل دوبله ناموفق بود.") }
+            }
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                runOnUiThread { callback("ساخت فایل دوبله ناموفق بود؛ کد $errorCode") }
+            }
+        })
+        val result = engine.synthesizeToFile(text, Bundle(), output, "persian_dub_${System.currentTimeMillis()}")
+        if (result != TextToSpeech.SUCCESS) callback("موتور گفتار نتوانست فایل دوبله را بسازد.")
     }
 
     private fun testPersianVoice(): String {
@@ -206,7 +238,8 @@ private fun TranslatorHome(
     onTestPersianVoice: () -> String,
     onLoadEnglishModel: ((String) -> Unit) -> Unit,
     onTranscribeAudio: (File) -> String,
-    onTranslateText: (String, (Result<String>) -> Unit) -> Unit
+    onTranslateText: (String, (Result<String>) -> Unit) -> Unit,
+    onCreateDub: (String, Float, String, (String) -> Unit) -> Unit
 ) {
     var selectedVideo by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
@@ -348,6 +381,20 @@ private fun TranslatorHome(
                     ) { Text("۶. ترجمه آفلاین انگلیسی به فارسی", color = Pale) }
                     if (translatedText.isNotBlank()) {
                         Text("ترجمه فارسی: $translatedText", color = Color(0xFF72D6B1), fontSize = 13.sp)
+                    }
+                    if (translatedText.isNotBlank()) {
+                        OutlinedButton(
+                            enabled = !working,
+                            onClick = {
+                                working = true
+                                status = "در حال ساخت فایل صوتی دوبله فارسی..."
+                                onCreateDub(translatedText, speed, voice) { message ->
+                                    status = message
+                                    working = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("۷. ساخت فایل دوبله فارسی", color = Pale) }
                     }
                 }
             }
