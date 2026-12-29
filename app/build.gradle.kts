@@ -31,4 +31,5 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("com.alphacephei:vosk-android:0.3.47@aar")
     implementation("com.alphacephei:vosk-model-en:0.3.75@aar")
+    implementation("com.google.mlkit:translate:17.0.3")
 }
