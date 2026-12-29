@@ -7,6 +7,8 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -51,16 +53,54 @@ private val Blue = Color(0xFF168BFF)
 private val Pale = Color(0xFFEAF4FF)
 
 class MainActivity : ComponentActivity() {
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        textToSpeech = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val languageResult = textToSpeech?.setLanguage(Locale("fa", "IR"))
+                ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                    languageResult != TextToSpeech.LANG_NOT_SUPPORTED &&
+                    (languageResult ?: TextToSpeech.ERROR) >= TextToSpeech.LANG_AVAILABLE
+            }
+        }
         setContent {
             MaterialTheme {
                 TranslatorHome(
                     onVideoSelected = { uri -> selectedVideoName(uri) },
-                    onExtractAudio = { uri -> extractAudio(uri) }
+                    onExtractAudio = { uri -> extractAudio(uri) },
+                    onTestPersianVoice = { testPersianVoice() }
                 )
             }
         }
+    }
+
+    private fun testPersianVoice(): String {
+        val engine = textToSpeech
+        if (!ttsReady || engine == null) {
+            return "صدای فارسی روی موتور گفتار گوشی در دسترس نیست؛ ممکن است لازم باشد داده صدای فارسی را در تنظیمات گوشی نصب کنید."
+        }
+        engine.setSpeechRate(1.0f)
+        val result = engine.speak(
+            "سلام. این یک آزمایش صدای فارسی برای مترجم صوتی هوشمند است.",
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "persian_voice_test"
+        )
+        return if (result == TextToSpeech.SUCCESS) {
+            "آزمایش صدای فارسی اجرا شد. این صدا از موتور نصب‌شده روی گوشی پخش می‌شود."
+        } else {
+            "موتور گفتار گوشی نتوانست صدای آزمایشی را پخش کند."
+        }
+    }
+
+    override fun onDestroy() {
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
+        super.onDestroy()
     }
 
     private fun selectedVideoName(uri: Uri): String {
@@ -127,7 +167,8 @@ private val languages = listOf(
 @Composable
 private fun TranslatorHome(
     onVideoSelected: (Uri) -> String,
-    onExtractAudio: (Uri) -> File
+    onExtractAudio: (Uri) -> File,
+    onTestPersianVoice: () -> String
 ) {
     var selectedVideo by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
@@ -244,6 +285,10 @@ private fun TranslatorHome(
             Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(15.dp)) {
                 Text("تنظیمات دوبله", color = Pale, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { status = onTestPersianVoice() },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("آزمایش صدای فارسی گوشی", color = Pale) }
                 Text("نوع صدا: $voice", color = Pale, fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { voice = "زن" }) { Text("صدای زن", color = Pale) }
@@ -264,10 +309,8 @@ private fun TranslatorHome(
                 onClick = { status = "ترجمه زنده هنوز فعال نیست؛ اندروید اجازه ضبط صدای همه برنامه‌ها را به‌صورت عمومی نمی‌دهد." },
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) { Text("۱۰. ترجمه هم‌زمان هنگام پخش", color = Pale) }
-            Text("مراحل ۳ تا ۶ (تشخیص گفتار، ترجمه و ساخت دوبله) به موتورهای هوش مصنوعی و سرویس گفتار نیاز دارند و هنوز متصل نشده‌اند.",
+            Text("تشخیص گفتار و ترجمه آفلاین هنوز به موتورهای محلی نیاز دارند. دکمه آزمایش، فقط موتور گفتار نصب‌شده روی گوشی را بررسی می‌کند.",
                 color = Color(0xFFFFC979), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
-            Text("تنظیمات بالا فعلاً رابط کاربری هستند و تا اتصال موتور تبدیل متن به گفتار، روی صدای خروجی اثر نمی‌گذارند.",
-                color = Color(0xFF7894B2), fontSize = 10.sp, modifier = Modifier.padding(top = 5.dp))
         }
     }
 }
