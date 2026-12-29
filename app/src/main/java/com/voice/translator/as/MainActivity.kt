@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var englishModel: Model? = null
+    private val offlineTranslator = OfflineTextTranslator()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,7 +78,8 @@ class MainActivity : ComponentActivity() {
                     onExtractAudio = { uri -> extractAudio(uri) },
                     onTestPersianVoice = { testPersianVoice() },
                     onLoadEnglishModel = { callback -> loadEnglishModel(callback) },
-                    onTranscribeAudio = { file -> transcribeAudio(file) }
+                    onTranscribeAudio = { file -> transcribeAudio(file) },
+                    onTranslateText = { text, callback -> offlineTranslator.translateEnglishToPersian(text, callback) }
                 )
             }
         }
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
         textToSpeech = null
         englishModel?.close()
         englishModel = null
+        offlineTranslator.close()
         super.onDestroy()
     }
 
@@ -202,11 +205,14 @@ private fun TranslatorHome(
     onExtractAudio: (Uri) -> File,
     onTestPersianVoice: () -> String,
     onLoadEnglishModel: ((String) -> Unit) -> Unit,
-    onTranscribeAudio: (File) -> String
+    onTranscribeAudio: (File) -> String,
+    onTranslateText: (String, (Result<String>) -> Unit) -> Unit
 ) {
     var selectedVideo by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var audioResult by remember { mutableStateOf<String?>(null) }
+    var recognizedText by remember { mutableStateOf("") }
+    var translatedText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("برای شروع، یک ویدئو انتخاب کنید.") }
     var working by remember { mutableStateOf(false) }
     var sourceLanguage by remember { mutableStateOf("English") }
@@ -305,7 +311,9 @@ private fun TranslatorHome(
                             try {
                                 val transcript = onTranscribeAudio(File(audioPath))
                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                    status = if (transcript.isBlank()) "گفتار قابل تشخیصی پیدا نشد." else "متن تشخیص‌داده‌شده: $transcript"
+                                    recognizedText = transcript
+                                    translatedText = ""
+                                    status = if (transcript.isBlank()) "گفتار قابل تشخیصی پیدا نشد." else "متن انگلیسی آماده ترجمه است."
                                     working = false
                                 }
                             } catch (e: Exception) {
@@ -318,6 +326,30 @@ private fun TranslatorHome(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("۵. تبدیل گفتار فیلم به متن", color = Pale) }
+                if (recognizedText.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("متن انگلیسی: $recognizedText", color = Pale, fontSize = 12.sp)
+                    OutlinedButton(
+                        enabled = !working,
+                        onClick = {
+                            working = true
+                            status = "در حال آماده‌سازی مدل ترجمه..."
+                            onTranslateText(recognizedText) { result ->
+                                result.onSuccess {
+                                    translatedText = it
+                                    status = "مرحله ۶ انجام شد؛ ترجمه آماده است."
+                                }.onFailure {
+                                    status = "ترجمه ناموفق بود: ${it.message ?: "خطای ناشناخته"}"
+                                }
+                                working = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("۶. ترجمه آفلاین انگلیسی به فارسی", color = Pale) }
+                    if (translatedText.isNotBlank()) {
+                        Text("ترجمه فارسی: $translatedText", color = Color(0xFF72D6B1), fontSize = 13.sp)
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(status, color = Color(0xFF9DB7D3), fontSize = 12.sp)
