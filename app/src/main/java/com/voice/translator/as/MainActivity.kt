@@ -141,7 +141,7 @@ private fun TranslatorHome(
     var speed by remember { mutableFloatStateOf(1f) }
     var volume by remember { mutableFloatStateOf(1f) }
     var originalVolume by remember { mutableFloatStateOf(0.25f) }
-    var recognitionMode by remember { mutableStateOf("آنلاین") }
+    var recognitionMode by remember { mutableStateOf("آفلاین") }
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -229,17 +229,13 @@ private fun TranslatorHome(
             Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(15.dp)) {
                 Text("روش تشخیص گفتار فیلم", color = Pale, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
-                Text("روش انتخاب‌شده: $recognitionMode", color = Color(0xFF72D6B1), fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { recognitionMode = "آنلاین" }) {
-                        Text("آنلاین (انتخاب‌شده)", color = Pale)
-                    }
-                    OutlinedButton(onClick = { recognitionMode = "آفلاین" }) {
-                        Text("آفلاین", color = Pale)
-                    }
-                }
+                Text("حالت برنامه: آفلاین", color = Color(0xFF72D6B1), fontSize = 13.sp)
                 Text(
-                    "برای تشخیص آنلاین واقعی، باید سرویس گفتار به متن و کلید دسترسی امن در سرور متصل شود. هنوز هیچ صدایی به سرویس اینترنتی ارسال نمی‌شود.",
+                    "هدف این نسخه، پردازش کامل روی گوشی و بدون اینترنت است. برای فعال‌شدن تشخیص گفتار و ترجمه آفلاین، مدل‌های زبان باید یک‌بار روی گوشی نصب شوند.",
+                    color = Color(0xFF9DB7D3), fontSize = 11.sp
+                )
+                Text(
+                    "توجه: موتور تشخیص گفتار و ترجمه هنوز به برنامه متصل نشده است؛ بنابراین انتخاب فایل و استخراج صدا کار می‌کند، اما دوبله نهایی هنوز آماده نیست.",
                     color = Color(0xFFFFC979), fontSize = 11.sp
                 )
             }
