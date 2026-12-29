@@ -1,5 +1,6 @@
 package com.voice.translator.as
 
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -93,7 +94,7 @@ class MainActivity : ComponentActivity() {
             muxer.start()
 
             val buffer = ByteBuffer.allocate(1024 * 1024)
-            val info = MediaMuxer.BufferInfo()
+            val info = MediaCodec.BufferInfo()
             while (true) {
                 buffer.clear()
                 val size = extractor.readSampleData(buffer, 0)
