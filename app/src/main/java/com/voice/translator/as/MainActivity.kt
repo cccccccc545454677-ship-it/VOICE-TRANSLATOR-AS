@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
 import org.vosk.Model
+import org.json.JSONObject
 import org.vosk.android.StorageService
 import java.util.Locale
 import androidx.activity.ComponentActivity
@@ -75,7 +76,8 @@ class MainActivity : ComponentActivity() {
                     onVideoSelected = { uri -> selectedVideoName(uri) },
                     onExtractAudio = { uri -> extractAudio(uri) },
                     onTestPersianVoice = { testPersianVoice() },
-                    onLoadEnglishModel = { callback -> loadEnglishModel(callback) }
+                    onLoadEnglishModel = { callback -> loadEnglishModel(callback) },
+                    onTranscribeAudio = { file -> transcribeAudio(file) }
                 )
             }
         }
@@ -98,6 +100,11 @@ class MainActivity : ComponentActivity() {
                 callback("بارگذاری مدل انگلیسی ناموفق بود: ${error.message ?: "خطای ناشناخته"}")
             }
         )
+    }
+
+    private fun transcribeAudio(file: File): String {
+        val model = englishModel ?: throw IllegalStateException("ابتدا موتور تشخیص انگلیسی را آماده کنید.")
+        return OfflineAudioTranscriber.transcribe(file, model)
     }
 
     private fun testPersianVoice(): String {
@@ -194,7 +201,8 @@ private fun TranslatorHome(
     onVideoSelected: (Uri) -> String,
     onExtractAudio: (Uri) -> File,
     onTestPersianVoice: () -> String,
-    onLoadEnglishModel: ((String) -> Unit) -> Unit
+    onLoadEnglishModel: ((String) -> Unit) -> Unit,
+    onTranscribeAudio: (File) -> String
 ) {
     var selectedVideo by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
@@ -285,9 +293,31 @@ private fun TranslatorHome(
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF176B55))
             ) { Text(if (working) "در حال پردازش..." else "۲. استخراج صدای فیلم", color = Pale) }
 
-            audioResult?.let {
+            audioResult?.let { audioPath ->
                 Spacer(Modifier.height(5.dp))
                 Text("صدای استخراج‌شده آماده است (فایل موقت برنامه).", color = Color(0xFF72D6B1), fontSize = 11.sp)
+                OutlinedButton(
+                    enabled = !working,
+                    onClick = {
+                        working = true
+                        status = "در حال تبدیل گفتار انگلیسی به متن آفلاین..."
+                        Thread {
+                            try {
+                                val transcript = onTranscribeAudio(File(audioPath))
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    status = if (transcript.isBlank()) "گفتار قابل تشخیصی پیدا نشد." else "متن تشخیص‌داده‌شده: $transcript"
+                                    working = false
+                                }
+                            } catch (e: Exception) {
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    status = "خطا در تشخیص گفتار: ${e.message ?: "خطای ناشناخته"}"
+                                    working = false
+                                }
+                            }
+                        }.start()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("۵. تبدیل گفتار فیلم به متن", color = Pale) }
             }
             Spacer(Modifier.height(8.dp))
             Text(status, color = Color(0xFF9DB7D3), fontSize = 12.sp)
@@ -309,8 +339,8 @@ private fun TranslatorHome(
                     color = Color(0xFF9DB7D3), fontSize = 11.sp
                 )
                 Text(
-                    "توجه: موتور تشخیص گفتار و ترجمه هنوز به برنامه متصل نشده است؛ بنابراین انتخاب فایل و استخراج صدا کار می‌کند، اما دوبله نهایی هنوز آماده نیست.",
-                    color = Color(0xFFFFC979), fontSize = 11.sp
+                    "برای تشخیص گفتار، ابتدا مدل انگلیسی را آماده کنید، سپس صدای ویدئو را استخراج و دکمه مرحله ۵ را بزنید.",
+                    color = Color(0xFF9DB7D3), fontSize = 11.sp
                 )
             }
 
