@@ -141,6 +141,7 @@ private fun TranslatorHome(
     var speed by remember { mutableFloatStateOf(1f) }
     var volume by remember { mutableFloatStateOf(1f) }
     var originalVolume by remember { mutableFloatStateOf(0.25f) }
+    var recognitionMode by remember { mutableStateOf("آنلاین") }
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -223,6 +224,25 @@ private fun TranslatorHome(
             }
             Spacer(Modifier.height(8.dp))
             Text(status, color = Color(0xFF9DB7D3), fontSize = 12.sp)
+
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(15.dp)) {
+                Text("روش تشخیص گفتار فیلم", color = Pale, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text("روش انتخاب‌شده: $recognitionMode", color = Color(0xFF72D6B1), fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { recognitionMode = "آنلاین" }) {
+                        Text("آنلاین (انتخاب‌شده)", color = Pale)
+                    }
+                    OutlinedButton(onClick = { recognitionMode = "آفلاین" }) {
+                        Text("آفلاین", color = Pale)
+                    }
+                }
+                Text(
+                    "برای تشخیص آنلاین واقعی، باید سرویس گفتار به متن و کلید دسترسی امن در سرور متصل شود. هنوز هیچ صدایی به سرویس اینترنتی ارسال نمی‌شود.",
+                    color = Color(0xFFFFC979), fontSize = 11.sp
+                )
+            }
 
             Spacer(Modifier.height(18.dp))
             Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(15.dp)) {
