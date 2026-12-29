@@ -29,4 +29,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation("com.alphacephei:vosk-model-en:0.3.75@aar")
 }
