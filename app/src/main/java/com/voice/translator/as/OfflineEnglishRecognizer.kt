@@ -1,5 +1,4 @@
-package com.voice.translator.as
-
+package com.voice.translator.app
 import org.vosk.Model
 import org.vosk.Recognizer
 import java.io.Closeable
