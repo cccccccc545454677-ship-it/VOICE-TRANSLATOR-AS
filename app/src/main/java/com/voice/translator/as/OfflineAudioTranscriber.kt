@@ -1,5 +1,4 @@
-package com.voice.translator.as
-
+package com.voice.translator.app
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
