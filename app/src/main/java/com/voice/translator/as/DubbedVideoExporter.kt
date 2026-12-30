@@ -1,6 +1,8 @@
 package com.voice.translator.as
 
 import android.content.Context
+import android.content.ContentValues
+import android.provider.MediaStore
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -34,6 +36,7 @@ object DubbedVideoExporter {
         try {
             encodeWavToAac(wavFile, audioFile)
             muxVideoAndDub(context, videoUri, audioFile, outputFile)
+            copyToGallery(context, outputFile)
             return outputFile
         } catch (e: Exception) {
             outputFile.delete()
@@ -43,6 +46,27 @@ object DubbedVideoExporter {
         }
     }
 
+    private fun copyToGallery(context: Context, source: File) {
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, source.name)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/VoiceTranslatorAS")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("ذخیره ویدئو در گالری انجام نشد.")
+        try {
+            resolver.openOutputStream(uri)?.use { output ->
+                source.inputStream().use { input -> input.copyTo(output) }
+            } ?: throw IllegalStateException("مسیر ذخیره ویدئو در دسترس نیست.")
+            val done = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+            resolver.update(uri, done, null, null)
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+    }
     private fun readWavInfo(file: File): WavInfo {
         RandomAccessFile(file, "r").use { raf ->
             val header = ByteArray(12)
