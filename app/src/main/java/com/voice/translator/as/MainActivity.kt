@@ -379,7 +379,7 @@ private fun TranslatorHome(
                 Spacer(Modifier.height(5.dp))
                 Text("صدای استخراج‌شده آماده است (فایل موقت برنامه).", color = Color(0xFF72D6B1), fontSize = 11.sp)
                 OutlinedButton(
-                    enabled = !working,
+                    enabled = modelReady && !working,
                     onClick = {
                         working = true
                         status = "در حال تبدیل گفتار انگلیسی به متن آفلاین..."
@@ -466,9 +466,16 @@ private fun TranslatorHome(
                 Spacer(Modifier.height(6.dp))
                 Text("حالت برنامه: آفلاین", color = Color(0xFF72D6B1), fontSize = 13.sp)
                 OutlinedButton(
+                    enabled = !working,
                     onClick = {
+                        working = true
                         status = "در حال آماده‌سازی مدل گفتار انگلیسی..."
-                        onLoadEnglishModel { message -> status = message }
+                        onLoadEnglishModel { message ->
+                            status = message
+                            modelReady = message.startsWith("مدل انگلیسی Vosk آماده شد") ||
+                                message.startsWith("موتور تشخیص گفتار انگلیسی آماده است")
+                            working = false
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("آماده‌سازی موتور تشخیص انگلیسی", color = Pale) }
@@ -477,7 +484,7 @@ private fun TranslatorHome(
                     color = Color(0xFF9DB7D3), fontSize = 11.sp
                 )
                 Text(
-                    "برای تشخیص گفتار، ابتدا مدل انگلیسی را آماده کنید، سپس صدای ویدئو را استخراج و دکمه مرحله ۵ را بزنید.",
+                    "۱) مدل انگلیسی را آماده کنید؛ ۲) صدای ویدئو را استخراج کنید؛ ۳) مرحله ۵ را بزنید. تشخیص روی صدای خود ویدئو و بدون اینترنت انجام می‌شود.",
                     color = Color(0xFF9DB7D3), fontSize = 11.sp
                 )
             }
