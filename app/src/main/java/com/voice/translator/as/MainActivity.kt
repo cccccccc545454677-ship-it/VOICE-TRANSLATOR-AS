@@ -521,7 +521,8 @@ private fun TranslatorHome(
                 }
                 SliderSetting("سرعت صدا: ${"%.1f".format(speed)}×", speed, { speed = it }, 0.5f..2f)
                 SliderSetting("بلندی صدای دوبله: ${(volume * 100).toInt()}٪", volume, { volume = it }, 0f..1f)
-                SliderSetting("صدای اصلی فیلم: ${(originalVolume * 100).toInt()}٪", originalVolume, { originalVolume = it }, 0f..1f)
+                Text("صدای اصلی فیلم در خروجی فعلی حذف می‌شود (۰٪)؛ ترکیب و تنظیم مستقل صدای اصلی هنوز پیاده‌سازی نشده است.",
+                    color = Color(0xFFFFC979), fontSize = 11.sp)
             }
 
             Spacer(Modifier.height(12.dp))
@@ -529,7 +530,7 @@ private fun TranslatorHome(
                 onClick = { status = "ترجمه زنده هنوز فعال نیست؛ اندروید اجازه ضبط صدای همه برنامه‌ها را به‌صورت عمومی نمی‌دهد." },
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) { Text("۱۰. ترجمه هم‌زمان هنگام پخش", color = Pale) }
-            Text("تشخیص گفتار و ترجمه آفلاین هنوز به موتورهای محلی نیاز دارند. دکمه آزمایش، فقط موتور گفتار نصب‌شده روی گوشی را بررسی می‌کند.",
+            Text("هماهنگی دقیق دوبله با زمان هر جمله هنوز فعال نیست؛ متن فعلی به‌صورت یک فایل صوتی پیوسته ساخته می‌شود. دکمه آزمایش، فقط موتور گفتار نصب‌شده روی گوشی را بررسی می‌کند.",
                 color = Color(0xFFFFC979), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
         }
     }
