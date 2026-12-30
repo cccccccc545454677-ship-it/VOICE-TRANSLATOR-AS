@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
                     onLoadEnglishModel = { callback -> loadEnglishModel(callback) },
                     onTranscribeAudio = { file -> transcribeAudio(file) },
                     onTranslateText = { text, source, target, callback -> offlineTranslator.translate(text, source, target, callback) },
-                    onCreateDub = { text, speed, voice, callback -> createDubAudio(text, speed, voice, callback) },
+                    onCreateDub = { text, speed, voice, style, volume, callback -> createDubAudio(text, speed, voice, style, volume, callback) },
                     onExportDub = { uri, callback -> exportDubbedVideo(uri, callback) }
                 )
             }
@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         return OfflineAudioTranscriber.transcribe(file, model)
     }
 
-    private fun createDubAudio(text: String, speed: Float, voice: String, callback: (String) -> Unit) {
+    private fun createDubAudio(text: String, speed: Float, voice: String, style: String, volume: Float, callback: (String) -> Unit) {
         val engine = textToSpeech
         if (!ttsReady || engine == null) {
             callback("صدای فارسی گوشی آماده نیست؛ داده گفتار فارسی را نصب کنید.")
@@ -123,8 +123,16 @@ class MainActivity : ComponentActivity() {
             callback("ابتدا متن ترجمه‌شده را آماده کنید.")
             return
         }
-        engine.setSpeechRate(speed.coerceIn(0.5f, 2.0f))
-        engine.setPitch(if (voice == "زن") 1.15f else 0.85f)
+        val persianVoices = engine.voices.orEmpty().filter { it.locale.language == "fa" }
+        val requestedVoice = if (voice == "زن") {
+            persianVoices.firstOrNull { it.name.contains("female", true) || it.name.contains("woman", true) }
+        } else {
+            persianVoices.firstOrNull { it.name.contains("male", true) || it.name.contains("man", true) }
+        }
+        if (requestedVoice != null) engine.voice = requestedVoice
+        val cinematic = style == "سینمایی"
+        engine.setSpeechRate((speed * if (cinematic) 0.92f else 1f).coerceIn(0.5f, 2.0f))
+        engine.setPitch(if (requestedVoice != null) 1.0f else if (voice == "زن") 1.08f else 0.94f)
         val output = File(getExternalFilesDir(null) ?: filesDir, "dub_fa_${System.currentTimeMillis()}.wav")
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
@@ -142,7 +150,11 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { callback("ساخت فایل دوبله ناموفق بود؛ کد $errorCode") }
             }
         })
-        val result = engine.synthesizeToFile(text, Bundle(), output, "persian_dub_${System.currentTimeMillis()}")
+        val synthesisParams = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0f, 1f))
+            putFloat(TextToSpeech.Engine.KEY_PARAM_PAN, 0f)
+        }
+        val result = engine.synthesizeToFile(text, synthesisParams, output, "persian_dub_${System.currentTimeMillis()}")
         if (result != TextToSpeech.SUCCESS) callback("موتور گفتار نتوانست فایل دوبله را بسازد.")
     }
 
@@ -276,7 +288,7 @@ private fun TranslatorHome(
     onLoadEnglishModel: ((String) -> Unit) -> Unit,
     onTranscribeAudio: (File) -> String,
     onTranslateText: (String, String, String, (Result<String>) -> Unit) -> Unit,
-    onCreateDub: (String, Float, String, (String) -> Unit) -> Unit,
+    onCreateDub: (String, Float, String, String, Float, (String) -> Unit) -> Unit,
     onExportDub: (Uri, (String) -> Unit) -> Unit
 ) {
     var selectedVideo by remember { mutableStateOf<String?>(null) }
@@ -431,7 +443,7 @@ private fun TranslatorHome(
                             onClick = {
                                 working = true
                                 status = "در حال ساخت فایل صوتی دوبله فارسی..."
-                                onCreateDub(translatedText, speed, voice) { message ->
+                                onCreateDub(translatedText, speed, voice, style, volume) { message ->
                                     status = message
                                     dubReady = message.startsWith("فایل دوبله فارسی آماده شد")
                                     working = false
