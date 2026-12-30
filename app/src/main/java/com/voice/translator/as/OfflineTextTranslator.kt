@@ -1,6 +1,5 @@
-package com.voice.translator.as
-
-import com.google.mlkit.nl.translate.DownloadConditions
+package com.voice.translator.app
+import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
