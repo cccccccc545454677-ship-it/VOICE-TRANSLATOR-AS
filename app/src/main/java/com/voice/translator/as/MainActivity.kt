@@ -295,6 +295,7 @@ private fun TranslatorHome(
     var volume by remember { mutableFloatStateOf(1f) }
     var originalVolume by remember { mutableFloatStateOf(0.25f) }
     var recognitionMode by remember { mutableStateOf("آفلاین") }
+    var modelReady by remember { mutableStateOf(false) }
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -302,7 +303,10 @@ private fun TranslatorHome(
             selectedUri = uri
             selectedVideo = onVideoSelected(uri)
             audioResult = null
-            status = "ویدئو انتخاب شد. برای استخراج صدا، دکمه مرحله ۲ را بزنید."
+            recognizedText = ""
+            translatedText = ""
+            dubReady = false
+            status = "ویدئو انتخاب شد. ابتدا مدل انگلیسی را آماده کنید، سپس صدای فیلم را استخراج کنید."
         }
     }
 
