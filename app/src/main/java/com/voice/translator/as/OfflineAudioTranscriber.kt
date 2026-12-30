@@ -4,6 +4,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import org.json.JSONObject
+import org.json.JSONArray
 import org.vosk.Model
 import org.vosk.Recognizer
 import java.io.Closeable
@@ -15,14 +16,20 @@ import java.nio.ByteOrder
  * resamples it to 16 kHz, and feeds it to Vosk entirely on-device.
  */
 object OfflineAudioTranscriber {
-    fun transcribe(file: File, model: Model): String {
+    data class TimedSegment(val text: String, val startMs: Long, val endMs: Long)
+
+    fun transcribe(file: File, model: Model): String =
+        transcribeSegments(file, model).joinToString(" ") { it.text }
+
+    fun transcribeSegments(file: File, model: Model): List<TimedSegment> {
         if (!file.exists() || file.length() == 0L) {
             throw IllegalArgumentException("فایل صوتی پیدا نشد یا خالی است.")
         }
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         val recognizer = Recognizer(model, 16_000.0f)
-        val completedParts = StringBuilder()
+        val completedParts = mutableListOf<TimedSegment>()
+        recognizer.setWords(true)
         try {
             extractor.setDataSource(file.absolutePath)
             var track = -1
@@ -111,11 +118,7 @@ object OfflineAudioTranscriber {
                             }
                             val bytes = mono16k.toByteArray()
                             if (bytes.isNotEmpty() && recognizer.acceptWaveForm(bytes, bytes.size)) {
-                                val phrase = parseText(recognizer.result)
-                                if (phrase.isNotBlank()) {
-                                    if (completedParts.isNotEmpty()) completedParts.append(' ')
-                                    completedParts.append(phrase)
-                                }
+                                completedParts.addAll(parseTimedSegments(recognizer.result))
                             }
                         }
                         if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
@@ -125,12 +128,8 @@ object OfflineAudioTranscriber {
                     }
                 }
             }
-            val last = parseText(recognizer.finalResult)
-            if (last.isNotBlank()) {
-                if (completedParts.isNotEmpty()) completedParts.append(' ')
-                completedParts.append(last)
-            }
-            return completedParts.toString().trim()
+            completedParts.addAll(parseTimedSegments(recognizer.finalResult))
+            return completedParts.filter { it.text.isNotBlank() && it.endMs >= it.startMs }.sortedBy { it.startMs }
         } finally {
             try { decoder?.stop() } catch (_: Exception) { }
             try { decoder?.release() } catch (_: Exception) { }
@@ -139,11 +138,26 @@ object OfflineAudioTranscriber {
         }
     }
 
-    private fun parseText(json: String): String {
+    private fun parseTimedSegments(json: String): List<TimedSegment> {
         return try {
-            JSONObject(json).optString("text", "")
-        } catch (_: Exception) {
-            ""
-        }
+            val root = JSONObject(json)
+            val words = root.optJSONArray("result") ?: JSONArray()
+            val phrase = StringBuilder()
+            var start = -1.0
+            var end = -1.0
+            for (i in 0 until words.length()) {
+                val word = words.optJSONObject(i) ?: continue
+                val token = word.optString("word", "").trim()
+                if (token.isEmpty()) continue
+                if (phrase.isEmpty()) start = word.optDouble("start", -1.0)
+                if (phrase.isNotEmpty()) phrase.append(' ')
+                phrase.append(token)
+                end = word.optDouble("end", -1.0)
+            }
+            if (phrase.isEmpty()) emptyList() else {
+                val valid = start >= 0.0 && end >= start
+                listOf(TimedSegment(phrase.toString(), if (valid) (start * 1000).toLong() else 0L, if (valid) (end * 1000).toLong() else 0L))
+            }
+        } catch (_: Exception) { emptyList() }
     }
 }
