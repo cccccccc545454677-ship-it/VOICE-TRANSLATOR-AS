@@ -59,6 +59,7 @@ object OfflineAudioTranscriber {
                     if (inputIndex >= 0) {
                         val inputBuffer = decoder.getInputBuffer(inputIndex)
                             ?: throw IllegalStateException("ورودی رمزگشا در دسترس نیست.")
+                        inputBuffer.clear()
                         val sampleSize = extractor.readSampleData(inputBuffer, 0)
                         if (sampleSize < 0) {
                             decoder.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
