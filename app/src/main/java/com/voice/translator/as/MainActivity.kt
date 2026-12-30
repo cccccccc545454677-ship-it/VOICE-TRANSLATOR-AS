@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     onTestPersianVoice = { testPersianVoice() },
                     onLoadEnglishModel = { callback -> loadEnglishModel(callback) },
                     onTranscribeAudio = { file -> transcribeAudio(file) },
-                    onTranslateText = { text, callback -> offlineTranslator.translateEnglishToPersian(text, callback) },
+                    onTranslateText = { text, source, target, callback -> offlineTranslator.translate(text, source, target, callback) },
                     onCreateDub = { text, speed, voice, callback -> createDubAudio(text, speed, voice, callback) },
                     onExportDub = { uri, callback -> exportDubbedVideo(uri, callback) }
                 )
@@ -275,7 +275,7 @@ private fun TranslatorHome(
     onTestPersianVoice: () -> String,
     onLoadEnglishModel: ((String) -> Unit) -> Unit,
     onTranscribeAudio: (File) -> String,
-    onTranslateText: (String, (Result<String>) -> Unit) -> Unit,
+    onTranslateText: (String, String, String, (Result<String>) -> Unit) -> Unit,
     onCreateDub: (String, Float, String, (String) -> Unit) -> Unit,
     onExportDub: (Uri, (String) -> Unit) -> Unit
 ) {
@@ -330,7 +330,7 @@ private fun TranslatorHome(
                 Text("زبان ترجمه", color = Pale, fontWeight = FontWeight.SemiBold)
                 LanguagePicker(targetLanguage, { targetLanguage = it })
                 Spacer(Modifier.height(8.dp))
-                Text("زبان‌های بیشتر در فهرست اولیه اضافه شده‌اند؛ پشتیبانی واقعی هر زبان به موتور تشخیص، ترجمه و صدا وابسته است.",
+                Text("ترجمه آفلاین برای زبان‌های پشتیبانی‌شده در ML Kit فعال است. تشخیص گفتار این نسخه فعلاً فقط انگلیسی است؛ زبان‌های دیگر پس از افزودن مدل گفتار مربوطه فعال می‌شوند.",
                     color = Color(0xFF9DB7D3), fontSize = 11.sp)
             }
 
@@ -410,7 +410,7 @@ private fun TranslatorHome(
                         onClick = {
                             working = true
                             status = "در حال آماده‌سازی مدل ترجمه..."
-                            onTranslateText(recognizedText) { result ->
+                            onTranslateText(recognizedText, sourceLanguage, targetLanguage) { result ->
                                 result.onSuccess {
                                     translatedText = it
                                     status = "مرحله ۶ انجام شد؛ ترجمه آماده است."
