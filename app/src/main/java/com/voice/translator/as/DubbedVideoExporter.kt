@@ -1,5 +1,4 @@
-package com.voice.translator.as
-
+package com.voice.translator.app
 import android.content.Context
 import android.content.ContentValues
 import android.provider.MediaStore
