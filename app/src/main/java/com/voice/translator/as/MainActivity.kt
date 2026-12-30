@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val result = DubbedVideoExporter.export(this, uri, dub)
                 runOnUiThread {
-                    callback("ویدئوی دوبله‌شده ذخیره شد: ${result.absolutePath}")
+                    callback("ویدئوی دوبله‌شده در گالری گوشی، پوشه Movies/VoiceTranslatorAS ذخیره شد.")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
