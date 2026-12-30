@@ -452,6 +452,48 @@ private fun TranslatorHome(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("۷. ساخت فایل دوبله فارسی", color = Pale) }
                     }
+                    OutlinedButton(
+                        enabled = selectedUri != null && modelReady && !working,
+                        onClick = {
+                            val videoUri = selectedUri ?: return@OutlinedButton
+                            working = true
+                            status = "۸. در حال ترجمه گفتار فایل ویدئویی..."
+                            Thread {
+                                try {
+                                    val audioFile = onExtractAudio(videoUri)
+                                    val transcript = onTranscribeAudio(audioFile)
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        if (transcript.isBlank()) {
+                                            status = "گفتار قابل تشخیصی در ویدئو پیدا نشد."
+                                            working = false
+                                        } else {
+                                            recognizedText = transcript
+                                            onTranslateText(transcript, sourceLanguage, targetLanguage) { result ->
+                                                result.onSuccess { translated ->
+                                                    translatedText = translated
+                                                    onCreateDub(translated, speed, voice, style, volume) { dubMessage ->
+                                                        if (dubMessage.startsWith("فایل دوبله فارسی آماده شد")) {
+                                                            onExportDub(videoUri) { exportMessage ->
+                                                                status = exportMessage
+                                                                dubReady = exportMessage.startsWith("ویدئوی دوبله‌شده ذخیره شد")
+                                                                working = false
+                                                            }
+                                                        } else { status = dubMessage; working = false }
+                                                    }
+                                                }.onFailure { status = "ترجمه ناموفق بود: ${it.message ?: "خطای ناشناخته"}"; working = false }
+                                            }
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        status = "ترجمه فایل ویدئویی ناموفق بود: ${e.message ?: "خطای ناشناخته"}"
+                                        working = false
+                                    }
+                                }
+                            }.start()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("۸. ترجمه کامل فایل ویدئویی", color = Pale) }
 
                         if (dubReady && selectedUri != null) {
                             OutlinedButton(
