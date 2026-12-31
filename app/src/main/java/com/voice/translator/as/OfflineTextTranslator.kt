@@ -1,4 +1,5 @@
 package com.voice.translator.app
+
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
@@ -9,7 +10,6 @@ class OfflineTextTranslator {
     private var translator: Translator? = null
 
     // Languages supported by the on-device ML Kit translation models.
-    // The UI can contain more languages, but only these are enabled for translation.
     private val languageTags = mapOf(
         "Afrikaans" to "af", "العربية" to "ar", "Беларуская" to "be",
         "Български" to "bg", "বাংলা" to "bn", "Català" to "ca",
@@ -34,6 +34,10 @@ class OfflineTextTranslator {
 
     fun isSupported(language: String): Boolean = languageTags.containsKey(language)
 
+    /**
+     * Translates long videos' transcripts in safe-sized pieces, in order.
+     * This avoids sending a very large transcript as one ML Kit request.
+     */
     fun translate(
         text: String,
         sourceLanguage: String,
@@ -54,25 +58,58 @@ class OfflineTextTranslator {
             callback(Result.failure(IllegalArgumentException("کد زبان انتخاب‌شده پشتیبانی نمی‌شود.")))
             return
         }
-        if (source == target) {
+        if (text.isBlank() || source == target) {
             callback(Result.success(text))
             return
         }
 
         translator?.close()
-        val options = TranslatorOptions.Builder()
-            .setSourceLanguage(source)
-            .setTargetLanguage(target)
-            .build()
-        val current = Translation.getClient(options)
+        val current = Translation.getClient(
+            TranslatorOptions.Builder()
+                .setSourceLanguage(source)
+                .setTargetLanguage(target)
+                .build()
+        )
         translator = current
+
         current.downloadModelIfNeeded(DownloadConditions.Builder().build())
             .addOnSuccessListener {
-                current.translate(text)
-                    .addOnSuccessListener { callback(Result.success(it)) }
-                    .addOnFailureListener { callback(Result.failure(it)) }
+                val chunks = splitForTranslation(text, 2800)
+                val translated = StringBuilder()
+                fun translateNext(index: Int) {
+                    if (index >= chunks.size) {
+                        callback(Result.success(translated.toString()))
+                        return
+                    }
+                    current.translate(chunks[index])
+                        .addOnSuccessListener { part ->
+                            if (translated.isNotEmpty()) translated.append("\n")
+                            translated.append(part)
+                            translateNext(index + 1)
+                        }
+                        .addOnFailureListener { error ->
+                            callback(Result.failure(error))
+                        }
+                }
+                translateNext(0)
             }
             .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    private fun splitForTranslation(text: String, maxChars: Int): List<String> {
+        val result = mutableListOf<String>()
+        var remaining = text.trim()
+        while (remaining.length > maxChars) {
+            var cut = remaining.lastIndexOf("\n", maxChars)
+            if (cut < maxChars / 2) cut = remaining.lastIndexOf(". ", maxChars)
+            if (cut < maxChars / 2) cut = remaining.lastIndexOf(' ', maxChars)
+            if (cut <= 0) cut = maxChars
+            val piece = remaining.substring(0, cut).trim()
+            if (piece.isNotEmpty()) result.add(piece)
+            remaining = remaining.substring(cut).trim()
+        }
+        if (remaining.isNotEmpty()) result.add(remaining)
+        return result
     }
 
     fun close() {
